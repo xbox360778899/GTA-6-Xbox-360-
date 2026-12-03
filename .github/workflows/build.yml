@@ -1,0 +1,70 @@
+name: Build GTA VI Fan Prank for Xbox 360
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-xex:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential bison flex texinfo \
+            libgmp-dev libmpfr-dev libmpc-dev \
+            curl xz-utils patch python3 python3-protobuf protobuf-compiler \
+            cmake ninja-build git glslang-tools
+
+      - name: Fetch XSDK
+        run: git clone --depth 1 https://github.com/xenosworks/xsdk.git deps/xsdk
+
+      - name: Cache XSDK PowerPC toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/xsdk-gcc
+            ~/xsdk-gcc-work
+          key: xsdk-gcc-toolchain-v1
+
+      - name: Build XSDK PowerPC toolchain
+        run: |
+          if [ ! -x "$HOME/xsdk-gcc/bin/powerpc-xsdk-elf-g++" ]; then
+            PREFIX=$HOME/xsdk-gcc \
+            WORK=$HOME/xsdk-gcc-work \
+            JOBS=2 \
+              bash deps/xsdk/tools/toolchain/build.sh
+          fi
+          test -x "$HOME/xsdk-gcc/bin/powerpc-xsdk-elf-g++"
+          test -x "$HOME/xsdk-gcc/bin/glslang" || \
+            ln -s "$(command -v glslangValidator)" "$HOME/xsdk-gcc/bin/glslang"
+
+      - name: Build XSDK libraries
+        run: |
+          make -C deps/xsdk -j2 \
+            TOOLCHAIN=$HOME/xsdk-gcc/bin/powerpc-xsdk-elf-
+
+      - name: Configure project
+        run: |
+          cmake -S . -B build/app -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=$GITHUB_WORKSPACE/deps/xsdk/cmake/xsdk.cmake \
+            -DXSDK_TOOLCHAIN=$HOME/xsdk-gcc \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Xbox 360 XEX
+        run: cmake --build build/app --parallel 2 -- -k 0
+
+      - name: Upload Xbox 360 executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: gta6-fan-prank-xbox-360
+          path: build/app/gta6_xbox_360.xex
+          if-no-files-found: error
