@@ -16,5 +16,5 @@ target_compile_options(gta6_xbox_360 PRIVATE -Wall -Wextra)
 
 xsdk_add_xex(gta6_xbox_360
     TITLE_ID 0x47544136
-    NAME "GTA VI Fan Prank"
+    NAME "GTA VI Video Player"
 )
