@@ -213,18 +213,13 @@ public:
         xsdk_gpu_invalidate(video_textures_[index].address, video_textures_[index].size_bytes);
     }
 
-    void draw_video(std::uint32_t texture_index, std::uint32_t frame_number)
+    void draw_video(std::uint32_t texture_index)
     {
         if (!frame_open_ || !textures_ready_ || texture_index > 1) return;
         xsdk_gpu_set_shaders(&texture_vs_, &texture_ps_);
         xsdk_gpu_set_texture(0, &video_textures_[texture_index], &video_sampler_);
         xsdk_gpu_set_vertices(0, xsdk_gpu_address(quad_buffer_), sizeof(video_quad_));
         xsdk_gpu_draw(XSDK_PRIMITIVE_TRIANGLE_LIST, 6);
-        add_rect(0, static_cast<float>(height_ - 28), static_cast<float>(width_), 28, 0xCC080B10);
-        draw_rectangles();
-        char label[96]{};
-        std::snprintf(label, sizeof(label), "UNOFFICIAL FAN PRANK DEMO  |  FRAME %05u  |  B: EXIT", frame_number);
-        xsdk_text_draw(16, height_ - 24, 1, kWhite, label);
     }
 
     void finish()
@@ -360,34 +355,44 @@ void show_loading(XsdkRenderer& renderer, std::uint32_t& previous_buttons)
 
 struct SetupState {
     std::uint32_t selection = 0;
-    std::uint32_t language = 0;
-    int brightness = 65;
-    bool hdr_simulation = false;
+    bool screen_narration = false;
+    bool navigation = true;
+    std::uint32_t text_size = 1;
 };
 
 void draw_setup(XsdkRenderer& renderer, const SetupState& setup)
 {
-    static const char* languages[] = {"ENGLISH", "ESPANOL", "FRANCAIS", "HINDI"};
-    renderer.begin(0xFF10151D);
-    renderer.add_rect(0, 0, 16, 720, kRed);
-    renderer.add_rect(76, 82, 1128, 555, kPanel);
-    renderer.add_rect(76, 82, 1128, 4, kGold);
-    renderer.add_rect(152, 244 + static_cast<float>(setup.selection) * 88.0f, 976, 66, 0xFF263442);
-    renderer.add_rect(188, 256 + static_cast<float>(setup.selection) * 88.0f, 340, 4, kRed);
-    renderer.add_rect(152, 572, 976, 3, 0xFF39414D);
+    static const char* text_sizes[] = {"SMALL", "STANDARD", "LARGE"};
+    const float row_y[] = {248.0f, 330.0f, 412.0f, 494.0f};
+    renderer.begin(0xFF090D16);
+    renderer.add_rect(0, 0, 1280, 6, 0xFFCB426C);
+    renderer.add_rect(0, 6, 1280, 78, 0xFF121B2A);
+    renderer.add_rect(0, 84, 14, 636, 0xFFE74A67);
+    renderer.add_rect(68, 102, 1144, 530, 0xFF111925);
+    renderer.add_rect(68, 102, 1144, 4, 0xFFFFC65C);
+    renderer.add_rect(112, 208 + row_y[setup.selection] - 248.0f, 1056, 62, 0xFF263545);
+    renderer.add_rect(112, 208 + row_y[setup.selection] - 248.0f, 5, 62, 0xFFE74A67);
+    renderer.add_rect(112, 552, 1056, 2, 0xFF39414D);
     renderer.draw_rectangles();
-    xsdk_text_draw(144, 119, 2, kWhite, "FIRST-TIME SETUP");
-    xsdk_text_draw(144, 172, 1, kGray, "Choose your display preferences. These are local demo settings only.");
+
+    xsdk_text_draw(112, 29, 1, kGold, "LEONIDA  /  ACCESSIBILITY & DISPLAY");
+    xsdk_text_draw(112, 119, 2, kWhite, "FIRST-TIME SETUP");
+    xsdk_text_draw(112, 169, 1, kGray, "Choose how menus and on-screen information appear in this fan demo.");
     char line[96]{};
-    std::snprintf(line, sizeof(line), "LANGUAGE: %s", languages[setup.language]);
-    xsdk_text_draw(196, 259, 1, kWhite, line);
-    std::snprintf(line, sizeof(line), "BRIGHTNESS: %d%%", setup.brightness);
-    xsdk_text_draw(196, 347, 1, kWhite, line);
-    std::snprintf(line, sizeof(line), "HDR CALIBRATION: %s (VISUAL SIMULATION)", setup.hdr_simulation ? "ON" : "OFF");
-    xsdk_text_draw(196, 435, 1, kWhite, line);
-    xsdk_text_draw(196, 523, 1, kGold, "CONTINUE");
-    xsdk_text_draw(144, 596, 1, kGray, "D-PAD: NAVIGATE / CHANGE  A: SELECT  B: BACK");
-    xsdk_text_draw(144, 663, 1, kGray, "UNOFFICIAL FAN PRANK DEMO - NOT A ROCKSTAR GAMES PRODUCT");
+    xsdk_text_draw(152, 228, 1, kWhite, "SCREEN NARRATION");
+    std::snprintf(line, sizeof(line), "%s", setup.screen_narration ? "ON" : "OFF");
+    xsdk_text_draw(970, 228, 1, kGold, line);
+    xsdk_text_draw(152, 310, 1, kWhite, "NAVIGATION");
+    std::snprintf(line, sizeof(line), "%s", setup.navigation ? "GUIDANCE ON" : "GUIDANCE OFF");
+    xsdk_text_draw(870, 310, 1, kGold, line);
+    xsdk_text_draw(152, 392, 1, kWhite, "UI TEXT & SUBTITLE SIZE");
+    std::snprintf(line, sizeof(line), "%s", text_sizes[setup.text_size]);
+    xsdk_text_draw(930, 392, 1, kGold, line);
+    xsdk_text_draw(152, 474, 1, kWhite, "FINISH SETUP");
+    xsdk_text_draw(824, 530, 1, kGray, "TEXT PREVIEW");
+    xsdk_text_draw(968, 526, setup.text_size + 1, kGold, "Aa 123");
+    xsdk_text_draw(152, 574, 1, kGray, "D-PAD: MOVE   A: SELECT / CHANGE   B: BACK TO MENU");
+    xsdk_text_draw(152, 654, 1, kGray, "UNOFFICIAL FAN-MADE PRANK DEMO - NOT A ROCKSTAR GAMES PRODUCT");
     renderer.finish();
 }
 
@@ -397,27 +402,23 @@ bool run_setup(XsdkRenderer& renderer, SetupState& setup, std::uint32_t& previou
     while (!done) {
         draw_setup(renderer, setup);
         const std::uint32_t pressed = read_pressed(previous_buttons);
-        if ((pressed & INPUT_GAMEPAD_B) != 0) return false;
+        if ((pressed & INPUT_GAMEPAD_B) != 0) return true;
         if ((pressed & INPUT_GAMEPAD_DPAD_UP) != 0)
             setup.selection = (setup.selection + 3) % 4;
         if ((pressed & INPUT_GAMEPAD_DPAD_DOWN) != 0)
             setup.selection = (setup.selection + 1) % 4;
         const bool left = (pressed & INPUT_GAMEPAD_DPAD_LEFT) != 0;
         const bool right = (pressed & INPUT_GAMEPAD_DPAD_RIGHT) != 0;
-        if (left || right) {
-            const int step = right ? 1 : -1;
-            if (setup.selection == 0)
-                setup.language = static_cast<std::uint32_t>((static_cast<int>(setup.language) + step + 4) % 4);
-            else if (setup.selection == 1)
-                setup.brightness = std::max(20, std::min(100, setup.brightness + step * 5));
-            else if (setup.selection == 2)
-                setup.hdr_simulation = !setup.hdr_simulation;
-        }
+        const bool activate = (pressed & INPUT_GAMEPAD_A) != 0;
+        const int direction = right || activate ? 1 : (left ? -1 : 0);
+        if (direction != 0 && setup.selection == 0)
+            setup.screen_narration = !setup.screen_narration;
+        else if (direction != 0 && setup.selection == 1)
+            setup.navigation = !setup.navigation;
+        else if (direction != 0 && setup.selection == 2)
+            setup.text_size = static_cast<std::uint32_t>((static_cast<int>(setup.text_size) + direction + 3) % 3);
         if ((pressed & INPUT_GAMEPAD_A) != 0) {
-            if (setup.selection == 0) setup.language = (setup.language + 1) % 4;
-            else if (setup.selection == 1) setup.brightness = setup.brightness >= 100 ? 20 : setup.brightness + 5;
-            else if (setup.selection == 2) setup.hdr_simulation = !setup.hdr_simulation;
-            else done = true;
+            if (setup.selection == 3) done = true;
         }
         sleep_100ns(kUnitsPerSecond / 60);
     }
@@ -433,11 +434,11 @@ void draw_main_menu(XsdkRenderer& renderer)
     renderer.add_rect(192, 430, 896, 6, kGold);
     renderer.add_rect(235, 628, 810, 2, 0xFF3A414B);
     renderer.draw_rectangles();
-    xsdk_text_draw(180, 138, 1, kGold, "ROCKSTAR GAMES - FAN-MADE MOCKUP");
+    xsdk_text_draw(180, 138, 1, kGold, "VICE CITY  /  UNOFFICIAL FAN-MADE MOCKUP");
     xsdk_text_draw(222, 218, 3, kWhite, "GRAND THEFT AUTO VI");
     xsdk_text_draw(264, 368, 1, kGray, "A CINEMATIC TRAILER PLAYER - NO GAMEPLAY INCLUDED");
-    xsdk_text_draw(404, 456, 2, kWhite, "START GAME");
-    xsdk_text_draw(234, 572, 1, kGray, "Press A to play the locally stored trailer frames.");
+    xsdk_text_draw(470, 456, 2, kWhite, "START");
+    xsdk_text_draw(234, 572, 1, kGray, "Press A to play the two uploaded videos in sequence.");
     xsdk_text_draw(234, 643, 1, kGray, "UNOFFICIAL PRANK DEMO - NOT AFFILIATED WITH ROCKSTAR GAMES");
     renderer.finish();
 }
@@ -482,7 +483,7 @@ bool play_video(XsdkRenderer& renderer, std::uint32_t& previous_buttons)
         stbi_image_free(rgba);
 
         renderer.begin_video();
-        renderer.draw_video(texture_index, frame_number);
+        renderer.draw_video(texture_index);
         renderer.finish();
 
         const std::uint32_t pressed = read_pressed(previous_buttons);
@@ -504,7 +505,7 @@ void draw_no_frames(XsdkRenderer& renderer)
     renderer.draw_rectangles();
     xsdk_text_draw(270, 244, 2, kWhite, "NO JPEG FRAMES FOUND");
     xsdk_text_draw(270, 326, 1, kGray, "Copy frame_00001.jpg, frame_00002.jpg, ... to hdd:/gta6_video/");
-    xsdk_text_draw(270, 378, 1, kGray, "The demo will return to the dashboard shortly.");
+    xsdk_text_draw(270, 378, 1, kGray, "No trailer frames found. Returning to the main menu.");
     xsdk_text_draw(270, 452, 1, kGold, "UNOFFICIAL FAN PRANK DEMO");
     renderer.finish();
     sleep_100ns(2ull * kUnitsPerSecond);
@@ -547,8 +548,10 @@ int main()
     std::uint32_t previous_buttons = 0;
     show_loading(renderer, previous_buttons);
     SetupState setup{};
-    if (run_setup(renderer, setup, previous_buttons) && run_main_menu(renderer, previous_buttons)) {
-        if (!play_video(renderer, previous_buttons)) draw_no_frames(renderer);
+    if (run_setup(renderer, setup, previous_buttons)) {
+        while (run_main_menu(renderer, previous_buttons)) {
+            if (!play_video(renderer, previous_buttons)) draw_no_frames(renderer);
+        }
     }
 
     renderer.shutdown();
